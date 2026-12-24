@@ -1,201 +1,511 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8">
+<html lang="en">
+<head>
+<meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Corn maze solver</title>
-<meta name="claude:search" content="A corn maze solver for aerial photos. Load a picture, mark the start and exit, and a flood fill finds a route along the dirt paths. Brushes let you block or open paths.">
+<title>Maze Solver</title>
+<meta name="claude:search" content="A maze solver for photos, such as aerial views of corn mazes. Load a picture, mark the start and exit, and a flood fill finds a route along the paths. Color samples and brushes correct path detection.">
 <style>
-:root{--bg:#eef2e6;--ink:#1d2b18;--line:#557a34;--btn:#fff;color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
-@media(prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#141c10;--ink:#e8efdc;--line:#8db95f;--btn:#222e1b;color-scheme:dark}}
-:root[data-theme=dark]{--bg:#141c10;--ink:#e8efdc;--line:#8db95f;--btn:#222e1b;color-scheme:dark}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,sans-serif}
-main{max-width:900px;margin:auto;padding:16px}
-h1{margin:0 0 8px;font-family:Georgia,serif}
-.row{display:flex;flex-wrap:wrap;gap:8px 16px;margin:8px 0;align-items:center}
-button{font:inherit;color:inherit;background:var(--btn);border:1px solid var(--line);border-radius:6px;padding:4px 12px;cursor:pointer}
-button[aria-pressed=true]{background:var(--line);color:var(--bg)}
-canvas{width:100%;cursor:crosshair;touch-action:none}
-</style></head><body><main>
-<h1>Maze Solver</h1>
-<input type="file" id="file" accept="image/*">
-<div class="row" id="tools">
-<button data-m="start" aria-pressed="true">Set Start</button>
-<button data-m="end">Set Exit</button>
-<button data-m="path">Sample Path</button>
-<button data-m="wall">Sample Wall</button>
-<button data-m="block">Block Brush</button>
-<button data-m="open">Open Brush</button>
-<button id="solve">Solve Maze</button>
-<button id="reset">Clear Brushes and Samples</button>
-</div>
-<div class="row">
-<label>Path sensitivity <input type="range" id="thr" min="-30" max="30" value="0"></label>
-<label>Wall clearance <input type="range" id="gap" min="0" max="4" value="0"></label>
-<label><input type="checkbox" id="show"> Show detected paths</label>
-</div>
-<p id="msg" role="status">Choose your maze photo.</p>
-<canvas id="c"></canvas>
-</main><script>
-const $=id=>document.getElementById(id), c=$('c'), g=c.getContext('2d',{willReadFrequently:true});
-let W,H,photo,lab,auto,samples={path:[],wall:[]},paint,open,start,end,path,seen,mode='start',run=0,down=false;
-const say=t=>$('msg').textContent=t;
+  :root {
+    --background: #eef2e6;
+    --text: #1d2b18;
+    --accent: #557a34;
+    --button: #fff;
+    color-scheme: light;
+    box-sizing: border-box;
+    padding-top: env(safe-area-inset-top, 0px);
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme=light]) {
+      --background: #141c10;
+      --text: #e8efdc;
+      --accent: #8db95f;
+      --button: #222e1b;
+      color-scheme: dark;
+    }
+  }
+  :root[data-theme=dark] {
+    --background: #141c10;
+    --text: #e8efdc;
+    --accent: #8db95f;
+    --button: #222e1b;
+    color-scheme: dark;
+  }
+  body {
+    margin: 0;
+    background: var(--background);
+    color: var(--text);
+    font: 16px/1.5 system-ui, sans-serif;
+  }
+  main { max-width: 900px; margin: auto; padding: 16px; }
+  h1 { margin: 0 0 8px; font-family: Georgia, serif; }
+  .row { display: flex; flex-wrap: wrap; gap: 8px 16px; margin: 8px 0; align-items: center; }
+  button {
+    font: inherit;
+    color: inherit;
+    background: var(--button);
+    border: 1px solid var(--accent);
+    border-radius: 6px;
+    padding: 4px 12px;
+    cursor: pointer;
+  }
+  button[aria-pressed=true] { background: var(--accent); color: var(--background); }
+  canvas { width: 100%; cursor: crosshair; touch-action: none; }
+</style>
+</head>
 
-$('file').onchange=async e=>{
-  const f=e.target.files[0]; if(!f) return;
-  let bmp; try{bmp=await createImageBitmap(f)}catch{return say('That file could not be read as an image.')}
-  const s=Math.min(1,1200/Math.max(bmp.width,bmp.height));
-  W=c.width=Math.round(bmp.width*s); H=c.height=Math.round(bmp.height*s);
-  g.drawImage(bmp,0,0,W,H); photo=g.getImageData(0,0,W,H);
-  analyse(); samples={path:[],wall:[]};
-  paint=new Uint8Array(W*H); start=end=null; rebuild();
-  say('Click the maze entrance, then choose "Set Exit".');
+<body>
+<main>
+  <h1>Maze Solver</h1>
+  <input type="file" id="fileInput" accept="image/*">
+
+  <div class="row" id="tools">
+    <button data-mode="start" aria-pressed="true">Set Start</button>
+    <button data-mode="end">Set Exit</button>
+    <button data-mode="path">Sample Path</button>
+    <button data-mode="wall">Sample Wall</button>
+    <button data-mode="block">Block Brush</button>
+    <button data-mode="open">Open Brush</button>
+    <button id="solveButton">Solve Maze</button>
+    <button id="resetButton">Clear Brushes and Samples</button>
+  </div>
+
+  <div class="row">
+    <label>Path sensitivity <input type="range" id="sensitivity" min="-30" max="30" value="0"></label>
+    <label>Wall clearance <input type="range" id="clearance" min="0" max="4" value="0"></label>
+    <label><input type="checkbox" id="showPaths"> Show detected paths</label>
+  </div>
+
+  <p id="message" role="status">Choose your maze photo.</p>
+  <canvas id="canvas"></canvas>
+</main>
+
+<script>
+// ---------- Page elements and state ----------
+
+const byId = (id) => document.getElementById(id);
+const canvas = byId('canvas');
+const context = canvas.getContext('2d', { willReadFrequently: true });
+
+const BLOCKED = 1;   // painted with the Block Brush
+const OPENED = 2;    // painted with the Open Brush
+
+let width, height;
+let photo;           // original image pixels
+let labChannels;     // blurred [lightness, green-red, blue-yellow] values
+let autoColors;      // automatic guess: { path, wall }
+let samples = { path: [], wall: [] };
+let brushMarks;      // 0, BLOCKED or OPENED for each pixel
+let walkable;        // 1 = path, 0 = wall
+let start, end;      // [x, y]
+let route;           // pixel indexes of the solution
+let visited;         // pixels reached by the flood fill
+let mode = 'start';
+let searchId = 0;    // changing this cancels a running animation
+let pointerIsDown = false;
+
+const showMessage = (text) => (byId('message').textContent = text);
+
+// ---------- Loading a photo ----------
+
+byId('fileInput').onchange = async (event) => {
+  const file = event.target.files[0];
+  if (!file) return;
+
+  let bitmap;
+  try {
+    bitmap = await createImageBitmap(file);
+  } catch {
+    return showMessage('That file could not be read as an image.');
+  }
+
+  // Shrink large images so that solving stays fast.
+  const scale = Math.min(1, 1200 / Math.max(bitmap.width, bitmap.height));
+  width = canvas.width = Math.round(bitmap.width * scale);
+  height = canvas.height = Math.round(bitmap.height * scale);
+  context.drawImage(bitmap, 0, 0, width, height);
+  photo = context.getImageData(0, 0, width, height);
+
+  analyzeColors();
+  samples = { path: [], wall: [] };
+  brushMarks = new Uint8Array(width * height);
+  start = end = null;
+  updateWalkable();
+  showMessage('Click the maze entrance, then choose "Set Exit".');
 };
 
-// CIELAB separates brightness from colour, so shadows matter less.
-function toLab(r,g2,b){
-  const lin=v=>(v/=255)>.04045?((v+.055)/1.055)**2.4:v/12.92, f=t=>t>.008856?Math.cbrt(t):7.787*t+16/116;
-  r=lin(r);g2=lin(g2);b=lin(b);
-  const X=f((.4124*r+.3576*g2+.1805*b)/.9505), Y=f(.2126*r+.7152*g2+.0722*b), Z=f((.0193*r+.1192*g2+.9505*b)/1.089);
-  return [(116*Y-16)*.5, 500*(X-Y), 200*(Y-Z)]; // lightness at half weight
+// ---------- Color analysis ----------
+
+// CIELAB separates brightness from color, so shadows matter less.
+function rgbToLab(red, green, blue) {
+  const linear = (value) => {
+    value /= 255;
+    return value > 0.04045 ? ((value + 0.055) / 1.055) ** 2.4 : value / 12.92;
+  };
+  const curve = (t) => (t > 0.008856 ? Math.cbrt(t) : 7.787 * t + 16 / 116);
+
+  const r = linear(red);
+  const g = linear(green);
+  const b = linear(blue);
+  const x = curve((0.4124 * r + 0.3576 * g + 0.1805 * b) / 0.9505);
+  const y = curve(0.2126 * r + 0.7152 * g + 0.0722 * b);
+  const z = curve((0.0193 * r + 0.1192 * g + 0.9505 * b) / 1.089);
+
+  const lightness = (116 * y - 16) * 0.5; // half weight
+  return [lightness, 500 * (x - y), 200 * (y - z)];
 }
-const dist=(i,m)=>Math.hypot(lab[0][i]-m[0],lab[1][i]-m[1],lab[2][i]-m[2]);
-// Blur the colours, then split them into two groups (k-means) for a first guess.
-function analyse(){
-  const d=photo.data, raw=[0,1,2].map(()=>new Float32Array(W*H));
-  for(let i=0;i<W*H;i++) toLab(d[4*i],d[4*i+1],d[4*i+2]).forEach((v,k)=>raw[k][i]=v);
-  const rough=new Float32Array(W*H);
-  lab=raw.map((ch,k)=>{
-    const out=new Float32Array(W*H);
-    for(let y=0;y<H;y++)for(let x=0;x<W;x++){
-      let s=0,q=0,n=0;
-      for(let b=Math.max(0,y-1);b<=Math.min(H-1,y+1);b++)
-        for(let a=Math.max(0,x-1);a<=Math.min(W-1,x+1);a++){const v=ch[b*W+a];s+=v;q+=v*v;n++}
-      out[y*W+x]=s/n; if(!k) rough[y*W+x]=Math.sqrt(Math.max(0,q/n-(s/n)**2));
+
+const colorAt = (pixel) => labChannels.map((channel) => channel[pixel]);
+
+const colorDistance = (pixel, color) =>
+  Math.hypot(
+    labChannels[0][pixel] - color[0],
+    labChannels[1][pixel] - color[1],
+    labChannels[2][pixel] - color[2]
+  );
+
+function analyzeColors() {
+  const size = width * height;
+  const data = photo.data;
+  const unblurred = [0, 1, 2].map(() => new Float32Array(size));
+
+  for (let i = 0; i < size; i++) {
+    const lab = rgbToLab(data[4 * i], data[4 * i + 1], data[4 * i + 2]);
+    lab.forEach((value, channel) => (unblurred[channel][i] = value));
+  }
+
+  // Blur 3x3, and record how rough (textured) each spot is.
+  const roughness = new Float32Array(size);
+  labChannels = unblurred.map((source, channel) => {
+    const blurred = new Float32Array(size);
+    for (let y = 0; y < height; y++) {
+      for (let x = 0; x < width; x++) {
+        let sum = 0;
+        let sumOfSquares = 0;
+        let count = 0;
+        for (let ny = Math.max(0, y - 1); ny <= Math.min(height - 1, y + 1); ny++) {
+          for (let nx = Math.max(0, x - 1); nx <= Math.min(width - 1, x + 1); nx++) {
+            const value = source[ny * width + nx];
+            sum += value;
+            sumOfSquares += value * value;
+            count++;
+          }
+        }
+        const mean = sum / count;
+        blurred[y * width + x] = mean;
+        if (channel === 0) {
+          roughness[y * width + x] = Math.sqrt(Math.max(0, sumOfSquares / count - mean ** 2));
+        }
+      }
     }
-    return out;
+    return blurred;
   });
-  const at=i=>[lab[0][i],lab[1][i],lab[2][i]];
-  let lo=0,hi=0; for(let i=0;i<W*H;i++){if(lab[0][i]<lab[0][lo])lo=i;if(lab[0][i]>lab[0][hi])hi=i}
-  let m=[at(lo),at(hi)], tex;
-  for(let it=0;it<10;it++){
-    const sum=[[0,0,0,0],[0,0,0,0]]; tex=[0,0];
-    for(let i=0;i<W*H;i+=3){
-      const k=dist(i,m[0])<dist(i,m[1])?0:1;
-      at(i).forEach((v,j)=>sum[k][j]+=v); sum[k][3]++; tex[k]+=rough[i];
+
+  // Split the colors into two groups (k-means), starting from darkest and lightest.
+  let darkest = 0;
+  let lightest = 0;
+  for (let i = 0; i < size; i++) {
+    if (labChannels[0][i] < labChannels[0][darkest]) darkest = i;
+    if (labChannels[0][i] > labChannels[0][lightest]) lightest = i;
+  }
+
+  let centers = [colorAt(darkest), colorAt(lightest)];
+  let texture;
+  for (let round = 0; round < 10; round++) {
+    const totals = [[0, 0, 0, 0], [0, 0, 0, 0]]; // three color sums and a count
+    texture = [0, 0];
+    for (let i = 0; i < size; i += 3) {
+      const group = colorDistance(i, centers[0]) < colorDistance(i, centers[1]) ? 0 : 1;
+      colorAt(i).forEach((value, channel) => (totals[group][channel] += value));
+      totals[group][3]++;
+      texture[group] += roughness[i];
     }
-    m=sum.map((s,k)=>s[3]?[s[0]/s[3],s[1]/s[3],s[2]/s[3]]:m[k]); tex=tex.map((t,k)=>t/(sum[k][3]||1));
+    centers = totals.map(([l, a, b, count], group) =>
+      count ? [l / count, a / count, b / count] : centers[group]
+    );
+    texture = texture.map((sum, group) => sum / (totals[group][3] || 1));
   }
-  // Path is the less green group. If neither is clearly greener, the smoother one.
-  const p=Math.abs(m[0][1]-m[1][1])>8?(m[0][1]>m[1][1]?0:1):(tex[0]<tex[1]?0:1);
-  auto={path:m[p],wall:m[1-p]};
+
+  // The path is the less green group. If neither is clearly greener, the smoother one.
+  const clearlyDifferent = Math.abs(centers[0][1] - centers[1][1]) > 8;
+  const pathGroup = clearlyDifferent
+    ? (centers[0][1] > centers[1][1] ? 0 : 1)
+    : (texture[0] < texture[1] ? 0 : 1);
+  autoColors = { path: centers[pathGroup], wall: centers[1 - pathGroup] };
 }
-// Erase tiny islands, which are usually noise.
-function despeckle(value,min){
-  const done=new Uint8Array(W*H);
-  for(let s=0;s<W*H;s++){
-    if(done[s]||open[s]!==value)continue;
-    const group=[s]; done[s]=1;
-    for(let k=0;k<group.length;k++) neighbours(group[k],j=>{if(!done[j]&&open[j]===value){done[j]=1;group.push(j)}});
-    if(group.length<min) group.forEach(i=>open[i]=1-value);
+
+// ---------- Finding the walkable pixels ----------
+
+// Calls visit() for the pixels left, right, above and below.
+function forEachNeighbor(pixel, visit) {
+  const x = pixel % width;
+  if (x > 0) visit(pixel - 1);
+  if (x < width - 1) visit(pixel + 1);
+  if (pixel >= width) visit(pixel - width);
+  if (pixel < width * (height - 1)) visit(pixel + width);
+}
+
+// Flips connected areas of `value` that are smaller than `minimumSize`.
+function removeSpecks(value, minimumSize) {
+  const checked = new Uint8Array(width * height);
+  for (let first = 0; first < width * height; first++) {
+    if (checked[first] || walkable[first] !== value) continue;
+    const area = [first];
+    checked[first] = 1;
+    for (let k = 0; k < area.length; k++) {
+      forEachNeighbor(area[k], (next) => {
+        if (!checked[next] && walkable[next] === value) {
+          checked[next] = 1;
+          area.push(next);
+        }
+      });
+    }
+    if (area.length < minimumSize) area.forEach((i) => (walkable[i] = 1 - value));
   }
 }
-function neighbours(i,fn){
-  const x=i%W;
-  if(x>0)fn(i-1); if(x<W-1)fn(i+1); if(i>=W)fn(i-W); if(i<W*(H-1))fn(i+W);
-}
-// Decide which pixels are walkable.
-function rebuild(){
-  run++; path=seen=null;
-  const t=+$('thr').value, gap=+$('gap').value;
-  open=new Uint8Array(W*H);
-  const P=samples.path.length?samples.path:[auto.path], Q=samples.wall.length?samples.wall:[auto.wall];
-  for(let i=0;i<W*H;i++) open[i]=Math.min(...Q.map(m=>dist(i,m)))-Math.min(...P.map(m=>dist(i,m)))+t>0;
-  despeckle(1,60); despeckle(0,20);
-  for(let i=0;i<W*H;i++) if(paint[i]) open[i]=paint[i]===2;
-  for(let k=0;k<gap;k++){               // shave one pixel off every path edge
-    const prev=open.slice();
-    for(let i=0;i<W*H;i++) if(prev[i]) neighbours(i,j=>{if(!prev[j])open[i]=0});
+
+function updateWalkable() {
+  searchId++;
+  route = visited = null;
+
+  const sensitivity = Number(byId('sensitivity').value);
+  const clearance = Number(byId('clearance').value);
+  const pathColors = samples.path.length ? samples.path : [autoColors.path];
+  const wallColors = samples.wall.length ? samples.wall : [autoColors.wall];
+  const nearest = (pixel, colors) =>
+    Math.min(...colors.map((color) => colorDistance(pixel, color)));
+
+  walkable = new Uint8Array(width * height);
+  for (let i = 0; i < width * height; i++) {
+    walkable[i] = nearest(i, wallColors) - nearest(i, pathColors) + sensitivity > 0;
+  }
+
+  removeSpecks(1, 60);
+  removeSpecks(0, 20);
+
+  // Brush marks override the color detection.
+  for (let i = 0; i < width * height; i++) {
+    if (brushMarks[i]) walkable[i] = brushMarks[i] === OPENED;
+  }
+
+  // Shave one pixel off every path edge for each level of clearance.
+  for (let level = 0; level < clearance; level++) {
+    const before = walkable.slice();
+    for (let i = 0; i < width * height; i++) {
+      if (!before[i]) continue;
+      forEachNeighbor(i, (next) => {
+        if (!before[next]) walkable[i] = 0;
+      });
+    }
   }
   draw();
 }
-function nearestOpen(p){
-  let best=-1,bd=400;
-  for(let dy=-20;dy<=20;dy++)for(let dx=-20;dx<=20;dx++){
-    const x=p[0]+dx,y=p[1]+dy,dist=dx*dx+dy*dy;
-    if(x>=0&&y>=0&&x<W&&y<H&&dist<bd&&open[y*W+x]){bd=dist;best=y*W+x}
+
+// ---------- Solving ----------
+
+// The closest walkable pixel within 20 pixels of a click, or -1.
+function nearestWalkable([clickX, clickY]) {
+  let best = -1;
+  let bestDistance = 400; // 20 squared
+  for (let dy = -20; dy <= 20; dy++) {
+    for (let dx = -20; dx <= 20; dx++) {
+      const x = clickX + dx;
+      const y = clickY + dy;
+      const distance = dx * dx + dy * dy;
+      const inside = x >= 0 && y >= 0 && x < width && y < height;
+      if (inside && distance < bestDistance && walkable[y * width + x]) {
+        best = y * width + x;
+        bestDistance = distance;
+      }
+    }
   }
   return best;
 }
+
 // Breadth-first flood fill: the first time it reaches the exit is a shortest route.
-function solve(){
-  if(!photo||!start||!end) return say('Load a photo and set both the start and the exit.');
-  rebuild();
-  const s=nearestOpen(start), e=nearestOpen(end);
-  if(s<0||e<0) return say('Start or exit is not near a path. Move it or raise path sensitivity.');
-  const parent=new Int32Array(W*H).fill(-1), queue=new Int32Array(W*H), id=run;
-  let head=0,tail=1; queue[0]=s; parent[s]=s;
-  seen=new Uint8Array(W*H);
-  const step=()=>{
-    if(id!==run) return;
-    for(let n=0;n<Math.max(500,W*H/250)&&head<tail&&parent[e]<0;n++){
-      const i=queue[head++]; seen[i]=1;
-      neighbours(i,j=>{if(open[j]&&parent[j]<0){parent[j]=i;queue[tail++]=j}});
+function solve() {
+  if (!photo || !start || !end) {
+    return showMessage('Load a photo and set both the start and the exit.');
+  }
+  updateWalkable();
+
+  const from = nearestWalkable(start);
+  const to = nearestWalkable(end);
+  if (from < 0 || to < 0) {
+    return showMessage('Start or exit is not near a path. Move it or raise path sensitivity.');
+  }
+
+  const size = width * height;
+  const parent = new Int32Array(size).fill(-1);
+  const queue = new Int32Array(size);
+  const thisSearch = searchId;
+  let head = 0;
+  let tail = 1;
+  queue[0] = from;
+  parent[from] = from;
+  visited = new Uint8Array(size);
+
+  // Process one batch per animation frame so the flood is visible.
+  const step = () => {
+    if (thisSearch !== searchId) return;
+    const batch = Math.max(500, size / 250);
+    for (let n = 0; n < batch && head < tail && parent[to] < 0; n++) {
+      const pixel = queue[head++];
+      visited[pixel] = 1;
+      forEachNeighbor(pixel, (next) => {
+        if (walkable[next] && parent[next] < 0) {
+          parent[next] = pixel;
+          queue[tail++] = next;
+        }
+      });
     }
-    if(parent[e]>=0){
-      path=[e]; for(let i=e;i!==s;i=parent[i]) path.push(parent[i]);
-      say('Solved. Check that the red route does not cut through corn or leave the field.');
-    } else if(head===tail) say('No route. Raise path sensitivity, lower clearance, or use the open brush on a gap.');
-    else requestAnimationFrame(step);
+
+    if (parent[to] >= 0) {
+      route = [to];
+      for (let i = to; i !== from; i = parent[i]) route.push(parent[i]);
+      showMessage('Solved. Check that the red route does not cut through corn or leave the field.');
+    } else if (head === tail) {
+      showMessage('No route. Raise path sensitivity, lower clearance, or use the open brush on a gap.');
+    } else {
+      requestAnimationFrame(step);
+    }
     draw();
   };
-  say('Flooding the maze…'); step();
+
+  showMessage('Flooding the maze…');
+  step();
 }
-function draw(){
-  if(!photo) return;
-  const img=new ImageData(photo.data.slice(),W,H), d=img.data, show=$('show').checked;
-  const tint=(i,r,gr,b)=>{d[4*i]=(d[4*i]+r)/2;d[4*i+1]=(d[4*i+1]+gr)/2;d[4*i+2]=(d[4*i+2]+b)/2};
-  for(let i=0;i<W*H;i++){
-    if(seen&&seen[i]) tint(i,40,120,255);
-    else if(show&&open[i]) tint(i,255,255,255);
-    if(paint[i]===1) tint(i,0,0,0); else if(paint[i]===2) tint(i,255,220,0);
-  }
-  g.putImageData(img,0,0);
-  if(path){
-    g.strokeStyle='#e0101c'; g.lineWidth=Math.max(3,W/220); g.lineJoin='round'; g.beginPath();
-    path.forEach(i=>g.lineTo(i%W,Math.floor(i/W))); g.stroke();
-  }
-  [[start,'#ffd400','S'],[end,'#ff3dbb','E']].forEach(([p,col,t])=>{
-    if(!p)return;
-    g.fillStyle=col; g.beginPath(); g.arc(p[0],p[1],10,0,7); g.fill();
-    g.fillStyle='#000'; g.font='bold 13px sans-serif'; g.textAlign='center'; g.fillText(t,p[0],p[1]+5);
+
+// ---------- Drawing ----------
+
+// Mixes a color half and half into one pixel.
+function tint(data, pixel, color) {
+  color.forEach((value, channel) => {
+    data[4 * pixel + channel] = (data[4 * pixel + channel] + value) / 2;
   });
 }
-function act(ev){
-  if(!photo) return;
-  const r=c.getBoundingClientRect();
-  const p=[Math.round((ev.clientX-r.left)*W/r.width),Math.round((ev.clientY-r.top)*H/r.height)];
-  run++; path=seen=null;
-  if(mode==='start') start=p; else if(mode==='end') end=p;
-  else if(samples[mode]){
-    const i=Math.min(H-1,Math.max(0,p[1]))*W+Math.min(W-1,Math.max(0,p[0]));
-    samples[mode].push([lab[0][i],lab[1][i],lab[2][i]]); $('show').checked=true;
-    say('Sample added. Take a few of both path and wall, in sun and shade.');
-  } else{
-    const R=mode==='block'?7:4;
-    for(let y=-R;y<=R;y++)for(let x=-R;x<=R;x++){
-      const a=p[0]+x,b=p[1]+y;
-      if(x*x+y*y<=R*R&&a>=0&&b>=0&&a<W&&b<H) paint[b*W+a]=mode==='block'?1:2;
+
+function drawMarker(point, color, letter) {
+  if (!point) return;
+  const [x, y] = point;
+  context.fillStyle = color;
+  context.beginPath();
+  context.arc(x, y, 10, 0, 2 * Math.PI);
+  context.fill();
+  context.fillStyle = '#000';
+  context.font = 'bold 13px sans-serif';
+  context.textAlign = 'center';
+  context.fillText(letter, x, y + 5);
+}
+
+function draw() {
+  if (!photo) return;
+  const image = new ImageData(photo.data.slice(), width, height);
+  const showPaths = byId('showPaths').checked;
+
+  for (let i = 0; i < width * height; i++) {
+    if (visited && visited[i]) tint(image.data, i, [40, 120, 255]);
+    else if (showPaths && walkable[i]) tint(image.data, i, [255, 255, 255]);
+
+    if (brushMarks[i] === BLOCKED) tint(image.data, i, [0, 0, 0]);
+    else if (brushMarks[i] === OPENED) tint(image.data, i, [255, 220, 0]);
+  }
+  context.putImageData(image, 0, 0);
+
+  if (route) {
+    context.strokeStyle = '#e0101c';
+    context.lineWidth = Math.max(3, width / 220);
+    context.lineJoin = 'round';
+    context.beginPath();
+    route.forEach((i) => context.lineTo(i % width, Math.floor(i / width)));
+    context.stroke();
+  }
+  drawMarker(start, '#ffd400', 'S');
+  drawMarker(end, '#ff3dbb', 'E');
+}
+
+// ---------- Mouse and touch ----------
+
+function paintBrush([centerX, centerY]) {
+  const radius = mode === 'block' ? 7 : 4;
+  for (let dy = -radius; dy <= radius; dy++) {
+    for (let dx = -radius; dx <= radius; dx++) {
+      const x = centerX + dx;
+      const y = centerY + dy;
+      const inCircle = dx * dx + dy * dy <= radius * radius;
+      if (inCircle && x >= 0 && y >= 0 && x < width && y < height) {
+        brushMarks[y * width + x] = mode === 'block' ? BLOCKED : OPENED;
+      }
     }
   }
+}
+
+function addSample([x, y]) {
+  const column = Math.min(width - 1, Math.max(0, x));
+  const row = Math.min(height - 1, Math.max(0, y));
+  samples[mode].push(colorAt(row * width + column));
+  byId('showPaths').checked = true;
+  showMessage('Sample added. Take a few of both path and wall, in sun and shade.');
+}
+
+function useTool(event) {
+  if (!photo) return;
+  const box = canvas.getBoundingClientRect();
+  const point = [
+    Math.round(((event.clientX - box.left) * width) / box.width),
+    Math.round(((event.clientY - box.top) * height) / box.height),
+  ];
+  searchId++;
+  route = visited = null;
+
+  if (mode === 'start') start = point;
+  else if (mode === 'end') end = point;
+  else if (samples[mode]) addSample(point);
+  else paintBrush(point);
   draw();
 }
-c.onpointerdown=e=>{down=true;c.setPointerCapture(e.pointerId);act(e)};
-c.onpointermove=e=>{if(down&&(mode==='block'||mode==='open'))act(e)};
-c.onpointerup=c.onpointercancel=()=>{down=false;if(photo)rebuild()};
-$('tools').onclick=e=>{
-  const m=e.target.dataset.m; if(!m)return; mode=m;
-  document.querySelectorAll('[data-m]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.m===m));
+
+canvas.onpointerdown = (event) => {
+  pointerIsDown = true;
+  canvas.setPointerCapture(event.pointerId);
+  useTool(event);
 };
-$('solve').onclick=solve;
-$('reset').onclick=()=>{if(photo){paint.fill(0);samples={path:[],wall:[]};rebuild()}};
-$('thr').oninput=$('gap').oninput=$('show').onchange=()=>{if(photo)rebuild()};
-</script></body></html>
+
+canvas.onpointermove = (event) => {
+  if (pointerIsDown && (mode === 'block' || mode === 'open')) useTool(event);
+};
+
+canvas.onpointerup = canvas.onpointercancel = () => {
+  pointerIsDown = false;
+  if (photo) updateWalkable();
+};
+
+// ---------- Buttons and sliders ----------
+
+byId('tools').onclick = (event) => {
+  if (!event.target.dataset.mode) return;
+  mode = event.target.dataset.mode;
+  document.querySelectorAll('[data-mode]').forEach((button) => {
+    button.setAttribute('aria-pressed', button.dataset.mode === mode);
+  });
+};
+
+byId('solveButton').onclick = solve;
+
+byId('resetButton').onclick = () => {
+  if (!photo) return;
+  brushMarks.fill(0);
+  samples = { path: [], wall: [] };
+  updateWalkable();
+};
+
+const refresh = () => {
+  if (photo) updateWalkable();
+};
+byId('sensitivity').oninput = refresh;
+byId('clearance').oninput = refresh;
+byId('showPaths').onchange = refresh;
+</script>
+</body>
+</html>
