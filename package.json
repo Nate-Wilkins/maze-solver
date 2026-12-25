@@ -1,0 +1,11 @@
+{
+  "name": "maze-solver",
+  "version": "1.0.0",
+  "main": " ",
+  "repository": "git@github.com:Nate-Wilkins/maze-solver.git",
+  "author": "nate-wilkins <nate-wilkins@code-null.com>",
+  "license": "LICENSE",
+  "devDependencies": {
+    "netlify": "27.33.0"
+  }
+}
