@@ -5,7 +5,11 @@
   "repository": "git@github.com:Nate-Wilkins/maze-solver.git",
   "author": "nate-wilkins <nate-wilkins@code-null.com>",
   "license": "LICENSE",
+  "scripts": {
+    "clean": "git clean -X -q -f",
+    "deploy": "yarn netlify -- deploy --dir=src --prod"
+  },
   "devDependencies": {
-    "netlify": "27.33.0"
+    "netlify-cli": "27.33.0"
   }
 }

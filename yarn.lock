@@ -4469,10 +4469,10 @@ negotiator@^1.0.0:
   dependencies:
     content-type "^2.1.0"
 
-netlify@27.33.0:
+netlify-cli@27.33.0:
   version "27.33.0"
-  resolved "https://registry.yarnpkg.com/netlify/-/netlify-27.33.0.tgz#44c2fb1b15f77e2b6557eaba6447f514bde6b8d5"
-  integrity sha512-/nNaaovo1sVzOxc1QDIBEg30x69o601qNgjDU4PsTf10bzEZhu43ZLQFJtFAwxN7PRPHew5ItgxU//hL0qN+Gg==
+  resolved "https://registry.yarnpkg.com/netlify-cli/-/netlify-cli-27.33.0.tgz#e4b690a276a1f0280f728f8b2ab69376c3fed9e5"
+  integrity sha512-hlxGDa81UR2cweKNPGqijhSqFUuNqTp56r0XJJqAq0wAv5YfsOjMPXLNBFGJCJ0ZIpHKSJDquHA2ZJrNdlFD3A==
   dependencies:
     "@fastify/static" "^10.0.0"
     "@inquirer/prompts" "^8.7.2"
