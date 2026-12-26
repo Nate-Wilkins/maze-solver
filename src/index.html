@@ -11,6 +11,12 @@
     --text: #1d2b18;
     --accent: #557a34;
     --button: #fff;
+    --hover: #d5e4c2;
+    /* One spacing scale: small inside a group, large between sections. */
+    --space: 8px;
+    --space-large: 16px;
+    --radius: 8px;
+    --icon-size: 36px;
     color-scheme: light;
     box-sizing: border-box;
     padding-top: env(safe-area-inset-top, 0px);
@@ -22,6 +28,7 @@
       --text: #e8efdc;
       --accent: #8db95f;
       --button: #222e1b;
+      --hover: #3a4d2b;
       color-scheme: dark;
     }
   }
@@ -30,6 +37,7 @@
     --text: #e8efdc;
     --accent: #8db95f;
     --button: #222e1b;
+    --hover: #3a4d2b;
     color-scheme: dark;
   }
   body {
@@ -38,27 +46,199 @@
     color: var(--text);
     font: 16px/1.5 system-ui, sans-serif;
   }
-  main { max-width: 900px; margin: auto; padding: 16px; }
-  h1 { margin: 0 0 8px; font-family: Georgia, serif; }
-  .row { display: flex; flex-wrap: wrap; gap: 8px 16px; margin: 8px 0; align-items: center; }
+  main {
+    max-width: 900px;
+    margin: auto;
+    padding: var(--space-large);
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-large);
+  }
+  h1 { margin: 0; font-family: Georgia, serif; }
+  .row { display: flex; flex-wrap: wrap; gap: var(--space) var(--space-large); align-items: center; }
+  #tools { gap: var(--space); }
+  /* A little extra above new groups within the tools, to match the sections. */
+  #stopSection, #solveButton { margin-top: var(--space); }
+  #message, #directions { margin: 0; }
+  #directions:empty { display: none; }
   button {
     font: inherit;
     color: inherit;
     background: var(--button);
     border: 1px solid var(--accent);
-    border-radius: 6px;
-    padding: 4px 12px;
+    border-radius: var(--radius);
+    padding: var(--space) var(--space-large);
     cursor: pointer;
   }
   button[aria-pressed=true] { background: var(--accent); color: var(--background); }
-  canvas { width: 100%; cursor: crosshair; touch-action: none; }
+  #solveButton, #resetButton {
+    flex-basis: 100%;
+    padding: var(--space-large);
+    font-size: 1.25rem;
+    font-weight: 700;
+    box-shadow: 0 3px 8px rgb(0 0 0 / 0.3);
+  }
+  #solveButton {
+    background: #c4161c;
+    border-color: #c4161c;
+    color: #fff;
+  }
+  #solveButton:hover { background: #a60f15; }
+  #stopSection {
+    flex-basis: 100%;
+    border: 1px solid var(--accent);
+    border-radius: var(--radius);
+    padding: var(--space-large);
+  }
+  #stopSection header, #stopList li { display: flex; justify-content: space-between; align-items: center; gap: var(--space); }
+  /* The plus is drawn with two bars, because a typed "+" sits off-center in many fonts. */
+  #stopSection header button {
+    width: var(--icon-size);
+    height: var(--icon-size);
+    padding: 0;
+    font-size: 0;
+    background:
+      linear-gradient(currentColor, currentColor) center / 14px 2px no-repeat,
+      linear-gradient(currentColor, currentColor) center / 2px 14px no-repeat,
+      var(--button);
+  }
+  #stopSection header button[aria-pressed=true] {
+    background-color: var(--accent);
+  }
+  /* Divider under the heading, reaching both sides of the box. */
+  #stopSection header {
+    margin: 0 calc(-1 * var(--space-large));
+    padding: 0 var(--space-large) var(--space-large);
+    border-bottom: 1px solid var(--accent);
+  }
+  #stopList { list-style: none; margin: 0; padding: var(--space-large) 0 0; }
+  #stopList li + li { margin-top: var(--space); }
+  #stopList li strong { width: 1.5em; text-align: center; }
+  #stopList input {
+    flex: 1;
+    min-width: 0;
+    font: inherit;
+    color: inherit;
+    background: var(--button);
+    border: 1px solid var(--accent);
+    border-radius: var(--radius);
+    padding: var(--space);
+  }
+  /* Three drawn bars, since a typed glyph sits off-center. Same size as the plus. */
+  #stopList .grip {
+    flex-shrink: 0;
+    width: var(--icon-size);
+    height: var(--icon-size);
+    padding: 0;
+    font-size: 0;
+    cursor: grab;
+    touch-action: none;
+    background:
+      linear-gradient(currentColor, currentColor) 50% calc(50% - 5px) / 14px 2px no-repeat,
+      linear-gradient(currentColor, currentColor) 50% 50% / 14px 2px no-repeat,
+      linear-gradient(currentColor, currentColor) 50% calc(50% + 5px) / 14px 2px no-repeat,
+      var(--button);
+  }
+  #stopList li.dragged { opacity: 0.6; outline: 2px dashed var(--accent); border-radius: var(--radius); }
+  #stopList:empty::after { content: "No stops yet."; opacity: 0.7; }
+  button:disabled, #solveButton:disabled:hover { opacity: 0.4; cursor: not-allowed; }
+  #tools { justify-content: space-between; }
+  #dropZone {
+    border: 2px dashed var(--accent);
+    border-radius: var(--radius);
+    padding: calc(2 * var(--space-large));
+    text-align: center;
+  }
+  /* The browser's own file control is hidden, but stays reachable by keyboard. */
+  #fileInput { position: absolute; width: 1px; height: 1px; opacity: 0; }
+  #dropZone label {
+    display: inline-block;
+    background: var(--button);
+    border: 1px solid var(--accent);
+    border-radius: var(--radius);
+    padding: var(--space) var(--space-large);
+    cursor: pointer;
+  }
+  #fileInput:focus-visible + label { outline: 2px solid var(--text); outline-offset: 2px; }
+  #dropZone { position: relative; cursor: pointer; }
+  /* The X is two drawn bars, so that it sits exactly in the center. */
+  #removeImage {
+    position: absolute;
+    top: var(--space-large);
+    right: var(--space-large);
+    width: var(--icon-size);
+    height: var(--icon-size);
+    padding: 0;
+  }
+  #removeImage::before, #removeImage::after {
+    content: "";
+    position: absolute;
+    top: calc(50% - 1px);
+    left: calc(50% - 8px);
+    width: 16px;
+    height: 2px;
+    background: currentColor;
+    transform: rotate(45deg);
+  }
+  #removeImage::after { transform: rotate(-45deg); }
+  #dropZone:hover { background: var(--button); }
+  #dropZone.dragging { background: var(--button); border-style: solid; }
+  /* One right-aligned line, with every control the same height. */
+  #zoomTools { justify-content: flex-end; flex-wrap: nowrap; gap: var(--space); }
+  #zoomTools > * { height: var(--icon-size); box-sizing: border-box; }
+  #zoomFit { padding: 0 var(--space-large); }
+  #zoomLevel {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 4em; /* stops the buttons shifting as the number changes */
+  }
+  /* Every icon button is the same square, with drawn (centered) symbols. */
+  #zoomIn, #zoomOut, #stopList li > button:last-child {
+    flex-shrink: 0;
+    width: var(--icon-size);
+    height: var(--icon-size);
+    padding: 0;
+    font-size: 0;
+    background:
+      linear-gradient(currentColor, currentColor) center / 14px 2px no-repeat,
+      var(--button);
+  }
+  #zoomIn {
+    background:
+      linear-gradient(currentColor, currentColor) center / 14px 2px no-repeat,
+      linear-gradient(currentColor, currentColor) center / 2px 14px no-repeat,
+      var(--button);
+  }
+  #viewport { overflow: auto; max-height: 80vh; }
+  canvas { display: block; width: 100%; cursor: crosshair; touch-action: none; }
+  /* Hover colors, shown on disabled buttons too. Solve Maze keeps its own red. */
+  main button:not(#solveButton):not([aria-pressed=true]):hover,
+  #dropZone label:hover { background-color: var(--hover); }
+  main button[aria-pressed=true]:hover { filter: brightness(1.15); }
+  /* While placing the start: a crosshair with the S label above and to the right.
+     The numbers after the image are the clicking point (the crosshair's center). */
+  canvas[data-tool=start] {
+    cursor: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='32' height='32'><path d='M10 14V30M2 22H18' stroke='white' stroke-width='4'/><path d='M10 14V30M2 22H18' stroke='black' stroke-width='1.5'/><circle cx='23' cy='9' r='8' fill='%23ffd400' stroke='black'/><text x='23' y='13.5' font-family='sans-serif' font-size='13' font-weight='bold' text-anchor='middle'>S</text></svg>") 10 22, crosshair;
+  }
+  canvas[data-tool=end] {
+    cursor: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='32' height='32'><path d='M10 14V30M2 22H18' stroke='white' stroke-width='4'/><path d='M10 14V30M2 22H18' stroke='black' stroke-width='1.5'/><circle cx='23' cy='9' r='8' fill='%23ff3dbb' stroke='black'/><text x='23' y='13.5' font-family='sans-serif' font-size='13' font-weight='bold' text-anchor='middle'>E</text></svg>") 10 22, crosshair;
+  }
+  #fileName { margin: var(--space) 0 0; overflow-wrap: anywhere; }
+  #fileName:empty { display: none; }
+  canvas[data-tool=none] { cursor: default; }
 </style>
 </head>
 
 <body>
 <main>
   <h1>Maze Solver</h1>
-  <input type="file" id="fileInput" accept="image/*">
+  <section id="dropZone" aria-label="Maze image">
+    <button id="removeImage" aria-label="Remove image" title="Remove image"></button>
+    <input type="file" id="fileInput" accept="image/*">
+    <label for="fileInput">Choose Maze Image</label>
+    <p id="fileName"></p>
+  </section>
 
   <div class="row" id="tools">
     <button data-mode="start" aria-pressed="true">Set Start</button>
@@ -67,18 +247,35 @@
     <button data-mode="wall">Sample Wall</button>
     <button data-mode="block">Block Brush</button>
     <button data-mode="open">Open Brush</button>
+    <section id="stopSection" aria-label="Stops">
+      <header>
+        <strong>Stops</strong>
+        <button data-mode="stop" aria-label="Add stop" title="Add stop">+</button>
+      </header>
+      <ul id="stopList"></ul>
+    </section>
     <button id="solveButton">Solve Maze</button>
-    <button id="resetButton">Clear Brushes and Samples</button>
+    <button id="resetButton">Clear</button>
   </div>
 
   <div class="row">
     <label>Path sensitivity <input type="range" id="sensitivity" min="-30" max="30" value="0"></label>
     <label>Wall clearance <input type="range" id="clearance" min="0" max="4" value="0"></label>
     <label><input type="checkbox" id="showPaths"> Show detected paths</label>
+    <label><input type="checkbox" id="showFlood" checked> Show flood fill</label>
+    <label><input type="checkbox" id="showDirections" checked> Show step-by-step directions</label>
   </div>
 
   <p id="message" role="status">Choose your maze photo.</p>
-  <canvas id="canvas"></canvas>
+  <div class="row" id="zoomTools">
+    <button id="zoomOut" aria-label="Zoom out">−</button>
+    <output id="zoomLevel">100%</output>
+    <button id="zoomIn" aria-label="Zoom in">+</button>
+    <button id="zoomFit">Fit</button>
+  </div>
+  <div id="viewport"><canvas id="canvas"></canvas></div>
+  <button id="downloadButton">Download Solved Maze</button>
+  <ol id="directions"></ol>
 </main>
 
 <script>
@@ -101,16 +298,21 @@ let walkable;        // 1 = path, 0 = wall
 let start, end;      // [x, y]
 let route;           // pixel indexes of the solution
 let visited;         // pixels reached by the flood fill
+let stops = [];      // [x, y] places to visit, in order
+let turns = [];      // [x, y] where each instruction begins
 let mode = 'start';
 let searchId = 0;    // changing this cancels a running animation
-let pointerIsDown = false;
 
 const showMessage = (text) => (byId('message').textContent = text);
 
 // ---------- Loading a photo ----------
 
-byId('fileInput').onchange = async (event) => {
-  const file = event.target.files[0];
+const setButtonsEnabled = (enabled) => {
+  document.querySelectorAll('button').forEach((button) => (button.disabled = !enabled));
+};
+setButtonsEnabled(false); // nothing to work on until a photo is loaded
+
+async function loadFile(file) {
   if (!file) return;
 
   let bitmap;
@@ -131,9 +333,61 @@ byId('fileInput').onchange = async (event) => {
   samples = { path: [], wall: [] };
   brushMarks = new Uint8Array(width * height);
   start = end = null;
+  stops = [];
+  renderStops();
   updateWalkable();
-  showMessage('Click the maze entrance, then choose "Set Exit".');
+  setButtonsEnabled(true);
+  byId('downloadButton').disabled = true; // nothing solved yet
+  byId('fileName').textContent = file.name;
+  document.querySelector('[data-mode=start]').click(); // a new maze begins with the start
+  setZoom(1);
+  showMessage('Click the maze entrance, then the exit.');
+}
+
+// Removes the image and everything that was placed on it.
+byId('removeImage').onclick = () => {
+  searchId++; // cancels a flood fill that is still running
+  photo = route = visited = start = end = null;
+  samples = { path: [], wall: [] };
+  stops = [];
+  turns = [];
+  renderStops();
+  setZoom(1);
+  canvas.width = canvas.height = 0;
+  byId('directions').replaceChildren();
+  byId('fileName').textContent = '';
+  byId('fileInput').value = ''; // so the same file can be chosen again
+  setButtonsEnabled(false);
+  showMessage('Choose your maze photo.');
 };
+
+byId('fileInput').onchange = (event) => loadFile(event.target.files[0]);
+
+// Drag and drop onto the dashed box.
+const dropZone = byId('dropZone');
+// Clicking anywhere in the box opens the file selector. The label and input
+// already do that themselves, so skip them to avoid opening it twice.
+dropZone.onclick = (event) => {
+  if (!event.target.closest('label, input, button')) byId('fileInput').click();
+};
+dropZone.ondragover = (event) => {
+  event.preventDefault();
+  dropZone.classList.add('dragging');
+};
+dropZone.ondragleave = (event) => {
+  if (!dropZone.contains(event.relatedTarget)) dropZone.classList.remove('dragging');
+};
+dropZone.ondrop = (event) => {
+  event.preventDefault();
+  dropZone.classList.remove('dragging');
+  const { files } = event.dataTransfer;
+  if (!files.length) return showMessage('Drop an image file from your device.');
+  byId('fileInput').files = files; // so the file name shows beside the button
+  loadFile(files[0]);
+};
+// A file that misses the box should not replace the page.
+window.addEventListener('dragover', (event) => event.preventDefault());
+window.addEventListener('drop', (event) => event.preventDefault());
 
 // ---------- Color analysis ----------
 
@@ -323,58 +577,160 @@ function nearestWalkable([clickX, clickY]) {
   return best;
 }
 
-// Breadth-first flood fill: the first time it reaches the exit is a shortest route.
-function solve() {
-  if (!photo || !start || !end) {
-    return showMessage('Load a photo and set both the start and the exit.');
-  }
-  updateWalkable();
-
-  const from = nearestWalkable(start);
-  const to = nearestWalkable(end);
-  if (from < 0 || to < 0) {
-    return showMessage('Start or exit is not near a path. Move it or raise path sensitivity.');
-  }
-
+// Breadth-first flood fill between two pixels, animated. Gives the shortest
+// route, or null if there is none or the search was cancelled.
+function flood(from, to, thisSearch) {
   const size = width * height;
   const parent = new Int32Array(size).fill(-1);
   const queue = new Int32Array(size);
-  const thisSearch = searchId;
   let head = 0;
   let tail = 1;
   queue[0] = from;
   parent[from] = from;
   visited = new Uint8Array(size);
 
-  // Process one batch per animation frame so the flood is visible.
-  const step = () => {
-    if (thisSearch !== searchId) return;
-    const batch = Math.max(500, size / 250);
-    for (let n = 0; n < batch && head < tail && parent[to] < 0; n++) {
-      const pixel = queue[head++];
-      visited[pixel] = 1;
-      forEachNeighbor(pixel, (next) => {
-        if (walkable[next] && parent[next] < 0) {
-          parent[next] = pixel;
-          queue[tail++] = next;
-        }
-      });
-    }
+  return new Promise((resolve) => {
+    // Process one batch per animation frame so the flood is visible.
+    const step = () => {
+      if (thisSearch !== searchId) return resolve(null);
+      const batch = Math.max(500, size / 250);
+      for (let n = 0; n < batch && head < tail; n++) {
+        const pixel = queue[head++];
+        visited[pixel] = 1;
+        forEachNeighbor(pixel, (next) => {
+          if (walkable[next] && parent[next] < 0) {
+            parent[next] = pixel;
+            queue[tail++] = next;
+          }
+        });
+      }
+      draw();
+      if (head < tail) {
+        requestAnimationFrame(step); // keep going until every connected path is filled
+      } else if (parent[to] >= 0) {
+        const path = [to];
+        for (let i = to; i !== from; i = parent[i]) path.push(parent[i]);
+        resolve(path.reverse());
+      } else {
+        resolve(null);
+      }
+    };
+    step();
+  });
+}
 
-    if (parent[to] >= 0) {
-      route = [to];
-      for (let i = to; i !== from; i = parent[i]) route.push(parent[i]);
-      showMessage('Solved. Check that the red route does not cut through corn or leave the field.');
-    } else if (head === tail) {
-      showMessage('No route. Raise path sensitivity, lower clearance, or use the open brush on a gap.');
-    } else {
-      requestAnimationFrame(step);
-    }
-    draw();
-  };
+const stopTitle = (stop) =>
+  stop.name ? `${stop.name} (stop ${stop.label})` : `stop ${stop.label}`;
+const pointNames = () => ['the start', ...stops.map(stopTitle), 'the exit'];
+let lastLegs = []; // kept so directions can be rewritten after a rename
 
+// Solves one leg at a time: start, each stop in order, then the exit.
+async function solve() {
+  if (!photo || !start || !end) {
+    return showMessage('Load a photo and set both the start and the exit.');
+  }
+  updateWalkable();
+
+  const points = [start, ...stops, end];
+  const names = pointNames();
+  const pixels = points.map(nearestWalkable);
+  const missing = pixels.findIndex((pixel) => pixel < 0);
+  if (missing >= 0) {
+    return showMessage(`${names[missing]} is not near a path. Move it or raise path sensitivity.`);
+  }
+
+  const thisSearch = searchId;
+  const legs = [];
   showMessage('Flooding the maze…');
-  step();
+  for (let i = 1; i < pixels.length; i++) {
+    const leg = await flood(pixels[i - 1], pixels[i], thisSearch);
+    if (thisSearch !== searchId) return;
+    if (!leg) {
+      return showMessage(`No route from ${names[i - 1]} to ${names[i]}. Raise path sensitivity, lower clearance, or use the Open Brush on a gap.`);
+    }
+    legs.push(leg);
+  }
+
+  route = legs.flat();
+  lastLegs = legs;
+  writeDirections(legs, pointNames());
+  showMessage('Solved. Directions are below the picture (1 unit = 1% of the photo width).');
+  draw();
+}
+
+// ---------- Step-by-step directions ----------
+
+// Reduces the pixel route to its corners (Ramer-Douglas-Peucker).
+function simplify(points, tolerance) {
+  const [ax, ay] = points[0];
+  const [bx, by] = points[points.length - 1];
+  const length = Math.hypot(bx - ax, by - ay);
+  let farthest = 0;
+  let farthestDistance = 0;
+  points.forEach(([x, y], i) => {
+    const distance = length
+      ? Math.abs((bx - ax) * (ay - y) - (ax - x) * (by - ay)) / length
+      : Math.hypot(x - ax, y - ay);
+    if (distance > farthestDistance) {
+      farthest = i;
+      farthestDistance = distance;
+    }
+  });
+  if (farthestDistance <= tolerance) return [points[0], points[points.length - 1]];
+  const before = simplify(points.slice(0, farthest + 1), tolerance);
+  const after = simplify(points.slice(farthest), tolerance);
+  return before.slice(0, -1).concat(after);
+}
+
+// Turns are from the walker's point of view. "Up" means the top of the photo.
+function writeDirections(legs, names) {
+  const steps = [];
+  let facing; // heading when the latest instruction was given
+
+  legs.forEach((leg, legIndex) => {
+    const points = leg.map((i) => [i % width, Math.floor(i / width)]);
+    const corners = simplify(points, Math.max(4, width / 150));
+    const firstOfLeg = steps.length;
+
+    for (let i = 1; i < corners.length; i++) {
+      const [x, y] = corners[i - 1];
+      const dx = corners[i][0] - x;
+      const dy = corners[i][1] - y;
+      if (!dx && !dy) continue;
+      const heading = (Math.atan2(dy, dx) * 180) / Math.PI;
+      const distance = (Math.hypot(dx, dy) / width) * 100;
+      const turn = steps.length ? ((heading - facing + 540) % 360) - 180 : 0;
+      const size = Math.abs(turn);
+
+      if (steps.length > firstOfLeg && size < 30) {
+        steps[steps.length - 1].distance += distance; // carry straight on
+        continue;
+      }
+
+      const side = turn > 0 ? 'right' : 'left';
+      let action;
+      if (!steps.length) {
+        const compass = ['right', 'down', 'left', 'up'][(Math.round(heading / 90) + 4) % 4];
+        action = `From the start, head ${compass} (as seen on the photo)`;
+      } else if (size < 30) action = 'Continue straight';
+      else if (size < 60) action = `Bear ${side}`;
+      else if (size < 135) action = `Turn ${side}`;
+      else if (size < 160) action = `Turn sharply ${side}`;
+      else action = 'Turn around';
+      facing = heading;
+      steps.push({ action, distance, point: [x, y], arrival: '' });
+    }
+    if (steps.length) steps[steps.length - 1].arrival += ` You will reach ${names[legIndex + 1]}.`;
+  });
+
+  turns = steps.map((step) => step.point);
+  byId('directions').replaceChildren(
+    ...steps.map((step) =>
+      Object.assign(document.createElement('li'), {
+        textContent: `${step.action}, then walk about ${Math.max(1, Math.round(step.distance))} units.${step.arrival}`,
+      })
+    )
+  );
 }
 
 // ---------- Drawing ----------
@@ -399,19 +755,26 @@ function drawMarker(point, color, letter) {
   context.fillText(letter, x, y + 5);
 }
 
-function draw() {
+// A "clean" drawing leaves out the flood fill and editing overlays.
+function draw(clean = false) {
   if (!photo) return;
+  byId('downloadButton').disabled = !route;
   const image = new ImageData(photo.data.slice(), width, height);
   const showPaths = byId('showPaths').checked;
 
-  for (let i = 0; i < width * height; i++) {
-    if (visited && visited[i]) tint(image.data, i, [40, 120, 255]);
+  const showFlood = byId('showFlood').checked;
+  for (let i = 0; !clean && i < width * height; i++) {
+    if (showFlood && visited && visited[i]) tint(image.data, i, [40, 120, 255]);
     else if (showPaths && walkable[i]) tint(image.data, i, [255, 255, 255]);
 
     if (brushMarks[i] === BLOCKED) tint(image.data, i, [0, 0, 0]);
     else if (brushMarks[i] === OPENED) tint(image.data, i, [255, 220, 0]);
   }
   context.putImageData(image, 0, 0);
+  if (!route) {
+    turns = [];
+    byId('directions').replaceChildren();
+  }
 
   if (route) {
     context.strokeStyle = '#e0101c';
@@ -420,7 +783,21 @@ function draw() {
     context.beginPath();
     route.forEach((i) => context.lineTo(i % width, Math.floor(i / width)));
     context.stroke();
+
+    // Numbers matching the list of directions.
+    context.font = 'bold 12px sans-serif';
+    context.textAlign = 'center';
+    context.lineWidth = 3;
+    context.strokeStyle = '#000';
+    context.fillStyle = '#fff';
+    turns.forEach(([x, y], i) => {
+      if (i === 0) return; // the start marker is already there
+      if (!byId('showDirections').checked) return;
+      context.strokeText(i + 1, x, y + 4);
+      context.fillText(i + 1, x, y + 4);
+    });
   }
+  stops.forEach((stop) => drawMarker(stop, '#40e0ff', stop.label));
   drawMarker(start, '#ffd400', 'S');
   drawMarker(end, '#ff3dbb', 'E');
 }
@@ -449,8 +826,17 @@ function addSample([x, y]) {
   showMessage('Sample added. Take a few of both path and wall, in sun and shade.');
 }
 
+// Deselects every tool, so that clicking the picture does nothing.
+function clearTool() {
+  mode = null;
+  canvas.dataset.tool = 'none';
+  document.querySelectorAll('[data-mode]').forEach((button) => {
+    button.setAttribute('aria-pressed', false);
+  });
+}
+
 function useTool(event) {
-  if (!photo) return;
+  if (!photo || !mode) return;
   const box = canvas.getBoundingClientRect();
   const point = [
     Math.round(((event.clientX - box.left) * width) / box.width),
@@ -459,26 +845,154 @@ function useTool(event) {
   searchId++;
   route = visited = null;
 
-  if (mode === 'start') start = point;
-  else if (mode === 'end') end = point;
+  if (mode === 'start') {
+    start = point;
+    // Move straight on to placing the exit.
+    document.querySelector('[data-mode=end]').click();
+    showMessage('Now click the exit.');
+  }
+  else if (mode === 'end') {
+    end = point;
+    clearTool(); // the cursor goes back to normal
+    showMessage('Ready. Press Solve Maze.');
+  }
+  else if (mode === 'stop') {
+    // Each stop keeps its letter when the list is rearranged.
+    let n = 0;
+    while (stops.some((stop) => stop.label === String.fromCharCode(65 + n))) n++;
+    point.label = String.fromCharCode(65 + n);
+    stops.push(point);
+    renderStops();
+  }
   else if (samples[mode]) addSample(point);
   else paintBrush(point);
   draw();
 }
 
+// ---------- Zooming and panning ----------
+
+const viewport = byId('viewport');
+let zoom = 1;
+
+// Zooms while keeping the spot at (x, y) inside the viewport where it is.
+function setZoom(level, x = viewport.clientWidth / 2, y = viewport.clientHeight / 2) {
+  const next = Math.min(6, Math.max(1, level));
+  const ratio = next / zoom;
+  const left = (viewport.scrollLeft + x) * ratio - x;
+  const top = (viewport.scrollTop + y) * ratio - y;
+  zoom = next;
+  canvas.style.width = `${zoom * 100}%`;
+  viewport.scrollLeft = left;
+  viewport.scrollTop = top;
+  byId('zoomLevel').textContent = `${Math.round(zoom * 100)}%`;
+}
+byId('zoomIn').onclick = () => setZoom(zoom * 1.5);
+byId('zoomOut').onclick = () => setZoom(zoom / 1.5);
+byId('zoomFit').onclick = () => setZoom(1);
+
+// Ctrl or Cmd with the mouse wheel (or a trackpad pinch) zooms at the pointer.
+viewport.addEventListener(
+  'wheel',
+  (event) => {
+    if (!photo || !(event.ctrlKey || event.metaKey)) return;
+    event.preventDefault();
+    const box = viewport.getBoundingClientRect();
+    const factor = event.deltaY < 0 ? 1.15 : 1 / 1.15;
+    setZoom(zoom * factor, event.clientX - box.left, event.clientY - box.top);
+  },
+  { passive: false }
+);
+
+// The middle mouse button pans with any tool. Touch screens have no middle
+// button, so there a finger drag pans unless a brush is selected.
+const usingBrush = () => mode === 'block' || mode === 'open';
+let press = null;
+
 canvas.onpointerdown = (event) => {
-  pointerIsDown = true;
+  const middle = event.button === 1;
+  if (!middle && event.button !== 0) return;
+  event.preventDefault();
   canvas.setPointerCapture(event.pointerId);
-  useTool(event);
+  press = {
+    x: event.clientX,
+    y: event.clientY,
+    left: viewport.scrollLeft,
+    top: viewport.scrollTop,
+    painting: !middle && usingBrush(),
+    canPan: middle || (event.pointerType === 'touch' && !usingBrush()),
+    isMiddle: middle,
+    moved: false,
+  };
+  if (middle) canvas.style.cursor = 'grabbing';
+  if (press.painting) useTool(event);
 };
 
 canvas.onpointermove = (event) => {
-  if (pointerIsDown && (mode === 'block' || mode === 'open')) useTool(event);
+  if (!press) return;
+  if (press.painting) return useTool(event);
+  if (!press.canPan) return;
+  const dx = event.clientX - press.x;
+  const dy = event.clientY - press.y;
+  if (Math.hypot(dx, dy) > 6) press.moved = true;
+  if (press.isMiddle || press.moved) {
+    viewport.scrollLeft = press.left - dx;
+    viewport.scrollTop = press.top - dy;
+  }
 };
 
-canvas.onpointerup = canvas.onpointercancel = () => {
-  pointerIsDown = false;
-  if (photo) updateWalkable();
+function endPress() {
+  press = null;
+  canvas.style.cursor = '';
+}
+
+canvas.onpointerup = (event) => {
+  if (!press) return;
+  const clicked = !press.painting && !press.isMiddle && !press.moved;
+  const changed = press.painting || (clicked && mode !== null); // idle clicks keep the route
+  if (clicked) useTool(event);
+  endPress();
+  // Panning changes nothing, so the solved route stays on screen.
+  if (photo && changed) updateWalkable();
+};
+
+canvas.onpointercancel = endPress;
+// Stops the browser's own middle-click autoscroll.
+canvas.onmousedown = (event) => {
+  if (event.button === 1) event.preventDefault();
+};
+
+// ---------- Downloading ----------
+
+// The hosted app saves files through window.claude. A saved copy of this
+// file, opened directly in a browser, uses an ordinary download link.
+const downloadsReady = window.claude ? window.claude.use('downloads') : null;
+
+byId('downloadButton').onclick = () => {
+  if (!route) return;
+  const name = byId('fileName').textContent.replace(/\.[^.]+$/, '') || 'maze';
+  const filename = `${name}-solved.png`;
+
+  draw(true);
+  canvas.toBlob(async (blob) => {
+    if (!blob) return showMessage('The image could not be created.');
+    if (!window.claude) {
+      const link = Object.assign(document.createElement('a'), {
+        href: URL.createObjectURL(blob),
+        download: filename,
+      });
+      link.click();
+      setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+      return;
+    }
+    try {
+      const downloads = await downloadsReady;
+      if (!downloads) return showMessage('Downloading is not available in this view.');
+      await downloads.save({ filename, data: blob });
+    } catch {
+      showMessage('The image was not saved. Press the button to try again.');
+    }
+  }, 'image/png');
+  draw(); // toBlob has already copied the clean picture
 };
 
 // ---------- Buttons and sliders ----------
@@ -486,6 +1000,10 @@ canvas.onpointerup = canvas.onpointercancel = () => {
 byId('tools').onclick = (event) => {
   if (!event.target.dataset.mode) return;
   mode = event.target.dataset.mode;
+  canvas.dataset.tool = mode; // lets the styles choose the cursor
+  if (mode === 'stop') {
+    showMessage(photo ? 'Click the picture to place a stop.' : 'Load a photo first, then place stops.');
+  }
   document.querySelectorAll('[data-mode]').forEach((button) => {
     button.setAttribute('aria-pressed', button.dataset.mode === mode);
   });
@@ -493,11 +1011,108 @@ byId('tools').onclick = (event) => {
 
 byId('solveButton').onclick = solve;
 
+function removeStop(index) {
+  stops.splice(index, 1);
+  searchId++;
+  route = visited = null;
+  renderStops();
+  draw();
+}
+
+let draggedStop = null;
+
+function moveStop(from, to) {
+  if (from === to || to < 0 || to >= stops.length) return;
+  stops.splice(to, 0, ...stops.splice(from, 1));
+  searchId++;
+  route = visited = null;
+  renderStops();
+  draw();
+}
+
+// Pointer events, so that dragging works with both mouse and touch.
+function startDrag(event, stop) {
+  event.preventDefault();
+  draggedStop = stop;
+  renderStops();
+
+  const onMove = (move) => {
+    const current = stops.indexOf(stop);
+    // The new position is the number of other rows above the pointer.
+    const target = [...byId('stopList').children].filter((row, i) => {
+      const box = row.getBoundingClientRect();
+      return i !== current && box.top + box.height / 2 < move.clientY;
+    }).length;
+    moveStop(current, target);
+  };
+  const onEnd = () => {
+    window.removeEventListener('pointermove', onMove);
+    window.removeEventListener('pointerup', onEnd);
+    window.removeEventListener('pointercancel', onEnd);
+    draggedStop = null;
+    renderStops();
+  };
+  window.addEventListener('pointermove', onMove);
+  window.addEventListener('pointerup', onEnd);
+  window.addEventListener('pointercancel', onEnd);
+}
+
+// One row per stop: a grab handle, its name and a minus button.
+function renderStops() {
+  byId('stopList').replaceChildren(
+    ...stops.map((stop, index) => {
+      const name = `Stop ${stop.label}`;
+      const grip = Object.assign(document.createElement('button'), {
+        textContent: '≡',
+        className: 'grip',
+        title: `Drag to move ${name}, or use the arrow keys`,
+        ariaLabel: `Move ${name}`,
+        onpointerdown: (event) => startDrag(event, stop),
+        onkeydown: (event) => {
+          const shift = { ArrowUp: -1, ArrowDown: 1 }[event.key];
+          if (!shift) return;
+          event.preventDefault();
+          moveStop(index, index + shift);
+          byId('stopList').children[stops.indexOf(stop)].querySelector('.grip').focus();
+        },
+      });
+      const label = Object.assign(document.createElement('strong'), { textContent: stop.label });
+      const input = Object.assign(document.createElement('input'), {
+        type: 'text',
+        value: stop.name || '',
+        placeholder: name,
+        maxLength: 40,
+        ariaLabel: `Name for ${name}`,
+        oninput: () => {
+          stop.name = input.value.trim();
+          // Update the written directions without solving again.
+          if (route) writeDirections(lastLegs, pointNames());
+        },
+        onkeydown: (event) => {
+          if (event.key === 'Enter') input.blur();
+        },
+      });
+      const minus = Object.assign(document.createElement('button'), {
+        textContent: '−',
+        title: `Remove ${name}`,
+        ariaLabel: `Remove ${name}`,
+        onclick: () => removeStop(index),
+      });
+      const row = document.createElement('li');
+      row.className = stop === draggedStop ? 'dragged' : '';
+      row.append(grip, label, input, minus);
+      return row;
+    })
+  );
+}
+
 byId('resetButton').onclick = () => {
   if (!photo) return;
   brushMarks.fill(0);
   samples = { path: [], wall: [] };
   updateWalkable();
+  document.querySelector('[data-mode=start]').click(); // ready to place a new start
+  showMessage('Cleared brush marks and color samples.');
 };
 
 const refresh = () => {
@@ -505,7 +1120,16 @@ const refresh = () => {
 };
 byId('sensitivity').oninput = refresh;
 byId('clearance').oninput = refresh;
-byId('showPaths').onchange = refresh;
+byId('showFlood').onchange = () => draw(); // keeps the solution on screen
+byId('showPaths').onchange = () => draw(); // keeps the solution on screen
+// Shows or hides the list and the numbers together, keeping the solution.
+const toggleDirections = () => {
+  byId('directions').hidden = !byId('showDirections').checked;
+  draw();
+};
+byId('showDirections').onchange = toggleDirections;
+// Match the checkbox if the browser restored it on reload.
+toggleDirections();
 </script>
 </body>
 </html>
